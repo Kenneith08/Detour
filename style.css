@@ -346,16 +346,16 @@ svg {
     gap: 10px;
     padding: 8px 10px;
     background: var(--card);
-    border: 2px solid var(--line);
+    border: 1px solid var(--line);
     border-radius: 40px 14px 14px 40px;
-    transition: transform .2s
+    transition: background-color .18s ease, border-color .18s ease
 }
 
 .pc.act {
     border-color: var(--pc);
     background: color-mix(in srgb, var(--pc) 14%, var(--card));
-    box-shadow: 0 4px 0 var(--pc);
-    transform: translateY(-2px)
+    box-shadow: none;
+    transform: none
 }
 
 .info {
@@ -1452,4 +1452,14 @@ svg {
     .win-dialog {
         animation: none;
     }
+}
+
+.drag.locked {
+    opacity: .42;
+    cursor: not-allowed;
+    filter: grayscale(.25);
+}
+
+.drag.locked i {
+    pointer-events: none;
 }
