@@ -1,6 +1,7 @@
 import '../style.css';
 
-type PlayerConfig = { name: string; color: string; icon: string; bot: boolean };
+type BotDifficulty = 'easy' | 'normal' | 'hard' | 'extreme';
+type PlayerConfig = { name: string; color: string; icon: string; bot: boolean; difficulty: BotDifficulty };
 type Config = {
     mode: 'classic' | 'team'; players: number; teams: number; size: number; big: number; hex: number; walls: number;
     win: string; spawn: 'together' | 'mixed'; p: PlayerConfig[]; code?: string; menu?: boolean; solo?: boolean; salon?: boolean;
@@ -18,11 +19,15 @@ type GameState = {
 const app = document.getElementById('app')!;
 const cfg: Config = {
     mode: 'classic', players: 2, teams: 2, size: 9, big: 15, hex: 5, walls: 8, win: 'one', spawn: 'together',
-    p: ['#e5484d', '#3b82f6', '#30a46c', '#f5b800', '#a855f7', '#ec4899', '#14b8a6', '#f97316'].map((color, i) => ({ name: 'Joueur ' + (i + 1), color, icon: '', bot: false }))
+    p: ['#e5484d', '#3b82f6', '#30a46c', '#f5b800', '#a855f7', '#ec4899', '#14b8a6', '#f97316'].map((color, i) => ({ name: 'Joueur ' + (i + 1), color, icon: '', bot: false, difficulty: 'normal' }))
 };
 let G: GameState = null!;
 let audioContext: AudioContext | undefined;
 const count = (): number => cfg.mode === 'classic' ? cfg.players : cfg.teams * 2;
+const difficultyOptions: [BotDifficulty, string][] = [
+    ['easy', 'Facile'], ['normal', 'Normal'], ['hard', 'Difficile'], ['extreme', 'Extrême']
+];
+const difficultySelect = (index: number): string => `<label class="bot-level">Difficulté<select data-f="difficulty" aria-label="Difficulté du bot ${index + 1}">${difficultyOptions.map(([value, label]) => `<option value="${value}"${cfg.p[index].difficulty === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
 
 function prepareAudio(): void {
     try {
@@ -67,7 +72,7 @@ let lobby = (): void => {
 ${cfg.mode === 'team' ? opt('teams', 'Équipes', [[2, '2'], [3, '3'], [4, '4']]) + opt('spawn', 'Départs', [['together', 'Coéquipiers ensemble'], ['mixed', 'Chacun avec un ennemi']]) : ''}
 ${opt(sk, 'Plateau', (sk === 'big' ? [15, 17, 19, 21] : [9, 11, 13, 15]).map(v => [v, v + '×' + v]))}
 ${opt('walls', 'Murs par joueur', [3, 5, 8, 10, 12, 15, 20].map(v => [v, String(v)]))}</div>
-<div class="list">${cfg.p.slice(0, count()).map((p, i) => `<div class="pl" data-i="${i}">${cfg.mode === 'team' ? '<b>Éq. ' + (i % cfg.teams + 1) + '</b>' : ''}<input class="n" data-f="name" aria-label="Nom" maxlength="14">${cfg.mode !== 'team' || i < cfg.teams ? `<input type="color" data-f="color" value="${p.color}" aria-label="Couleur">` : `<i class="sw" style="background:${cfg.p[i % cfg.teams].color}"></i>`}<select data-f="icon" aria-label="Motif">${['', '★', '♥', '⚡', '🔥', '🐱', '👑', '🍀'].map(x => `<option value="${x}"${p.icon === x ? ' selected' : ''}>${x || 'Uni'}</option>`).join('')}</select><label><input type="checkbox" data-f="bot"${p.bot ? ' checked' : ''}> Bot</label></div>`).join('')}</div>
+<div class="list">${cfg.p.slice(0, count()).map((p, i) => `<div class="pl" data-i="${i}">${cfg.mode === 'team' ? '<b>Éq. ' + (i % cfg.teams + 1) + '</b>' : ''}<input class="n" data-f="name" aria-label="Nom" maxlength="14">${cfg.mode !== 'team' || i < cfg.teams ? `<input type="color" data-f="color" value="${p.color}" aria-label="Couleur">` : `<i class="sw" style="background:${cfg.p[i % cfg.teams].color}"></i>`}<select data-f="icon" aria-label="Motif">${['', '★', '♥', '⚡', '🔥', '🐱', '👑', '🍀'].map(x => `<option value="${x}"${p.icon === x ? ' selected' : ''}>${x || 'Uni'}</option>`).join('')}</select><label><input type="checkbox" data-f="bot"${p.bot ? ' checked' : ''}> Bot</label>${p.bot ? difficultySelect(i) : ''}</div>`).join('')}</div>
 <button id="go">Lancer la partie</button>`;
     app.querySelectorAll<HTMLElement>('[data-i]').forEach(row => {
         row.querySelector<HTMLInputElement>('.n')!.value = cfg.p[Number(row.dataset.i)].name;
@@ -87,6 +92,7 @@ ${opt('walls', 'Murs par joueur', [3, 5, 8, 10, 12, 15, 20].map(v => [v, String(
             const key = input.dataset.f as keyof PlayerConfig;
             Object.assign(player, { [key]: input instanceof HTMLInputElement && input.type === 'checkbox' ? input.checked : input.value });
         };
+        if (input instanceof HTMLInputElement && input.type === 'checkbox') input.onchange = lobby;
         if (input instanceof HTMLInputElement && input.type === 'color') input.onchange = () => lobby();
     });
     document.getElementById('go')!.onclick = start;
@@ -214,26 +220,90 @@ function next(): void {
 function bot(): void {
     const game = G, player = game.pawns[game.turn];
     if (game.over || !player.bot) return;
+    const level = player.difficulty ?? 'normal';
+    const thinkTime: Record<BotDifficulty, number> = { easy: 300, normal: 450, hard: 650, extreme: 800 };
     setTimeout(() => {
         if (G !== game) return;
-        const mine = dist(player), opponents = game.pawns.filter(other => other.team !== player.team && !other.done)
-            .map(other => [other, dist(other)] as const).sort((a, b) => (a[1] ?? Infinity) - (b[1] ?? Infinity))[0];
-        if (!opponents || opponents[1] === null) return;
-        const [opponent, opponentDistance] = opponents;
-        if (player.walls && opponentDistance <= (mine ?? Infinity) && Math.random() < .6) {
-            let best: Wall | undefined, gain = 0;
-            for (let x = 1; x < game.W; x++) for (let y = 1; y < game.H; y++) for (const orientation of ['h', 'v'] as const) {
-                const wall: Wall = { x, y, o: orientation }; if (!legal(wall)) continue;
-                const added = keys(wall); added.forEach(edgeKey => game.blocked.add(edgeKey));
-                const score = (dist(opponent) ?? -Infinity) - opponentDistance - ((dist(player) ?? Infinity) - (mine ?? Infinity));
-                added.forEach(edgeKey => game.blocked.delete(edgeKey));
-                if (score > gain) { gain = score; best = wall; }
-            }
-            if (best) return place(best);
+        const opponents = game.pawns.filter(other => other.team !== player.team && !other.done)
+            .map(other => ({ pawn: other, distance: dist(other) }))
+            .filter((entry): entry is { pawn: Pawn; distance: number } => entry.distance !== null)
+            .sort((a, b) => a.distance - b.distance);
+        const mine = dist(player);
+        const available = moves(player);
+        if (!available.length) return next();
+
+        const scoredMoves = available.map(id => ({ id, distance: dist(player, id) ?? Infinity }))
+            .sort((a, b) => a.distance - b.distance);
+        const bestDistance = scoredMoves[0].distance;
+        const shortestMoves = scoredMoves.filter(candidate => candidate.distance === bestDistance);
+
+        // Le bot facile cherche quand même à gagner : il suit surtout le meilleur chemin,
+        // mais fait parfois un détour court et pose occasionnellement un mur utile.
+        let selectedMove = shortestMoves[Math.floor(Math.random() * shortestMoves.length)].id;
+        if (level === 'easy' && Math.random() < .28) {
+            const softerOptions = scoredMoves.filter(candidate => candidate.distance <= bestDistance + 2);
+            selectedMove = softerOptions[Math.floor(Math.random() * softerOptions.length)].id;
         }
-        const available = moves(player).sort((a, b) => (dist(player, a) ?? Infinity) - (dist(player, b) ?? Infinity));
-        available.length ? move(available[0]) : next();
-    }, 500);
+
+        if (player.walls > 0 && opponents.length && mine !== null) {
+            const candidateCount = (game.W - 1) * (game.H - 1) * 2;
+            const sampleSize: Record<BotDifficulty, number> = {
+                easy: 56,
+                normal: Math.min(120, candidateCount),
+                hard: Math.min(280, candidateCount),
+                extreme: candidateCount
+            };
+            const candidateIndexes = Array.from({ length: candidateCount }, (_, index) => index);
+            // Échantillonner des zones variées évite que les niveaux modestes ne cherchent
+            // toujours des murs dans le même coin du plateau.
+            for (let i = 0; i < sampleSize[level]; i++) {
+                const swap = i + Math.floor(Math.random() * (candidateCount - i));
+                [candidateIndexes[i], candidateIndexes[swap]] = [candidateIndexes[swap], candidateIndexes[i]];
+            }
+
+            let bestWall: Wall | undefined;
+            let bestScore = 0;
+            for (const index of candidateIndexes.slice(0, sampleSize[level])) {
+                const wall: Wall = {
+                    x: 1 + Math.floor(index / 2 / (game.H - 1)),
+                    y: 1 + Math.floor(index / 2) % (game.H - 1),
+                    o: index % 2 === 0 ? 'h' : 'v'
+                };
+                if (!legal(wall)) continue;
+
+                const addedEdges = keys(wall);
+                addedEdges.forEach(edgeKey => game.blocked.add(edgeKey));
+                const ownDistanceAfter = dist(player);
+                const ownDelay = ownDistanceAfter === null ? 0 : ownDistanceAfter - mine;
+                const enemyDelays = opponents.map(opponent => {
+                    const after = dist(opponent.pawn);
+                    return after === null ? 0 : after - opponent.distance;
+                });
+                addedEdges.forEach(edgeKey => game.blocked.delete(edgeKey));
+
+                const enemyDelay = Math.max(0, ...enemyDelays);
+                const totalDelay = enemyDelays.reduce((sum, delay) => sum + Math.max(0, delay), 0);
+                const score = level === 'extreme'
+                    ? enemyDelay * 1.35 + totalDelay * .2 - Math.max(0, ownDelay) * 1.15
+                    : enemyDelay - Math.max(0, ownDelay);
+                if (score > bestScore) { bestScore = score; bestWall = wall; }
+            }
+
+            const nearestEnemy = opponents[0].distance;
+            const wantsWall = Boolean(bestWall && (
+                level === 'easy'
+                    ? bestScore >= 1 && nearestEnemy <= mine + 2 && Math.random() < .32
+                    : level === 'normal'
+                        ? bestScore >= 1 && nearestEnemy <= mine + 1 && Math.random() < .55
+                        : level === 'hard'
+                            ? bestScore >= 1 && (nearestEnemy <= mine + 2 || bestScore >= 2)
+                            : bestScore >= 1
+            ));
+            if (wantsWall && bestWall) return place(bestWall);
+        }
+
+        move(selectedMove);
+    }, thinkTime[level]);
 }
 const bar = (wall: Wall, color: string, extra = ''): string => `<rect x="${wall.o === 'h' ? wall.x - .94 : wall.x - .11}" y="${wall.o === 'h' ? wall.y - .11 : wall.y - .94}" width="${wall.o === 'h' ? 1.88 : .22}" height="${wall.o === 'h' ? .22 : 1.88}" rx=".11" fill="${color}" ${extra}/>`;
 function draw(): void {
@@ -407,6 +477,7 @@ ${cfg.menu ? `<div class="menux">
 <label>Taille du terrain${sel('mz', (N > 2 ? [15, 17, 19, 21] : [9, 11, 13, 15]).map(v => [v, v + '×' + v]), cfg[sk])}<small>Plus grand, partie plus longue.</small></label>
 <label>Nombre de joueurs${sel('mn', (team ? [4, 6, 8] : [2, 4]).map(v => [v, String(v)]), N)}<small>Places dans le salon.</small></label>
 <label>Murs par joueur<input id="mw" type="number" min="5" max="20" value="${cfg.walls}"><small>Écris un nombre de 5 à 20.</small></label>
+<div class="bot-difficulties"><b>Difficulté des robots</b>${cfg.p.slice(1, N).map((player, offset) => `<label>Robot ${offset + 1}<select data-bot-difficulty="${offset + 1}">${difficultyOptions.map(([value, title]) => `<option value="${value}"${player.difficulty === value ? ' selected' : ''}>${title}</option>`).join('')}</select></label>`).join('')}</div>
 ${team ? `<label class="chk"><input id="ms" type="checkbox"${cfg.spawn === 'mixed' ? ' checked' : ''}><span>Alliés séparés<small>Tu démarres à côté d’un ennemi au hasard.</small></span></label>` : ''}</div>` : ''}
 <button id="play" class="go">Lancer la partie</button><p class="note">Les invitations ne sont pas encore branchées : les places libres seront jouées par des robots.</p></div>`);
     q<HTMLElement>('.you span').textContent = me.name;
@@ -421,6 +492,13 @@ ${team ? `<label class="chk"><input id="ms" type="checkbox"${cfg.spawn === 'mixe
     on('#mn', element => team ? cfg.teams = Number(element.value) / 2 : cfg.players = Number(element.value));
     on('#mw', element => cfg.walls = Math.min(20, Math.max(5, Math.round(Number(element.value)) || 8)));
     on('#ms', element => cfg.spawn = (element as HTMLInputElement).checked ? 'mixed' : 'together');
+    app.querySelectorAll<HTMLSelectElement>('[data-bot-difficulty]').forEach(select => {
+        select.onchange = () => {
+            const index = Number(select.dataset.botDifficulty);
+            cfg.p[index].difficulty = select.value as BotDifficulty;
+            salon();
+        };
+    });
     q<HTMLButtonElement>('#play').onclick = () => {
         cfg.solo = false; cfg.salon = true;
         cfg.p.forEach((player, i) => { player.bot = i > 0; if (i) player.name = 'Robot ' + i; });
