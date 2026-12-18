@@ -240,15 +240,22 @@ function draw(): void {
     const player = G.pawns[G.turn], { W, H, cx, cy } = G, human = !G.over && !player.bot, can = human ? moves(player) : [];
     let cells = '';
     for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) cells += `<rect data-c="${x},${y}" x="${x + .06}" y="${y + .06}" width=".88" height=".88" rx=".18" fill="var(--cell)"/>`;
+    const goalBands = G.pawns.length === 2
+        ? `<defs>
+<linearGradient id="goal-player" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${G.pawns[0].color}" stop-opacity=".42"/><stop offset="1" stop-color="${G.pawns[0].color}" stop-opacity=".06"/></linearGradient>
+<linearGradient id="goal-opponent" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${G.pawns[1].color}" stop-opacity=".06"/><stop offset="1" stop-color="${G.pawns[1].color}" stop-opacity=".42"/></linearGradient>
+</defs><g pointer-events="none"><rect x="0" y="0" width="${W}" height="2" fill="url(#goal-player)"/><rect x="0" y="${H - 2}" width="${W}" height="2" fill="url(#goal-opponent)"/><rect x="0" y="0" width="${W}" height=".09" fill="${G.pawns[0].color}" opacity=".9"/><rect x="0" y="${H - .09}" width="${W}" height=".09" fill="${G.pawns[1].color}" opacity=".9"/></g>`
+        : '';
     app.innerHTML = `<div class="turn"><b id="who"></b><div><button id="re">Rejouer</button><button id="lb">Salle</button></div></div>
 <div class="score">${G.pawns.map(pawn => `<div class="pc${pawn === player ? ' act' : ''}" style="--pc:${pawn.color}"><div class="av"><b></b></div><div class="info"><span></span></div><em aria-label="${pawn.walls} murs restants"><s></s>${pawn.walls}</em></div>`).join('')}</div><div id="count" aria-live="assertive"></div>
 <svg viewBox="-.3 -.3 ${W + .6} ${H + .6}">${cells}
-${G.center ? `<g pointer-events="none"><rect x="${cx + .06}" y="${cy + .06}" width=".88" height=".88" rx=".16" fill="#f5b800" opacity=".5"/><text x="${cx + .5}" y="${cy + .77}" font-size=".76" text-anchor="middle" fill="#17201d">★</text></g>` : `<rect x="0" y="${G.turn ? H - 1 : 0}" width="${W}" height="1" fill="${player.color}" opacity=".16" pointer-events="none"/>`}
+${goalBands}
+${G.center ? `<g pointer-events="none"><rect x="${cx + .06}" y="${cy + .06}" width=".88" height=".88" rx=".16" fill="#f5b800" opacity=".5"/><text x="${cx + .5}" y="${cy + .77}" font-size=".76" text-anchor="middle" fill="#17201d">★</text></g>` : ''}
 ${can.map(id => { const [x, y] = id.split(',').map(Number); return `<circle opacity=".55" cx="${x + .5}" cy="${y + .5}" r=".17" fill="${player.color}" pointer-events="none"/>`; }).join('')}
 ${G.walls.map((wall, i) => bar(wall, wall.color ?? player.color, 'class="wall' + (G.fresh && i === G.walls.length - 1 ? ' new' : '') + '"')).join('')}
 ${G.pawns.filter(pawn => !pawn.done || G.over).map(pawn => { const [x, y] = pawn.at.split(',').map(Number); return `<g data-p="${G.pawns.indexOf(pawn)}" pointer-events="none"><g class="ball"><circle cx="${x + .5}" cy="${y + .5}" r=".37" fill="${pawn.color}" stroke="${pawn === player ? 'var(--ink)' : '#fff6'}" stroke-width=".09"/><ellipse cx="${x + .38}" cy="${y + .34}" rx=".12" ry=".07" fill="#fff8"/><text x="${x + .5}" y="${y + .66}" font-size=".43" text-anchor="middle" fill="#fff">${pawn.icon || (cfg.mode === 'team' ? (G.pawns.indexOf(pawn) < cfg.teams ? 'A' : 'B') : '')}</text></g></g>`; }).join('')}
 <g id="ghost" pointer-events="none"></g></svg>
-<div class="dock">${human && player.walls ? (['h', 'v'] as const).map(orientation => `<div class="drag" data-o="${orientation}" aria-label="Mur ${orientation === 'h' ? 'horizontal' : 'vertical'}"><i class="${orientation}" style="background:${player.color}"></i></div>`).join('') : ''}</div>
+<div class="dock">${!G.over && player.walls ? (['h', 'v'] as const).map(orientation => `<div class="drag${human ? '' : ' locked'}" data-o="${orientation}" aria-label="Mur ${orientation === 'h' ? 'horizontal' : 'vertical'}"${human ? '' : ' aria-disabled="true"'}><i class="${orientation}" style="background:${player.color}"></i></div>`).join('') : ''}</div>
 <div class="msg"></div>
 ${G.over ? '<div class="win-overlay"><section class="win-dialog" id="results" role="dialog" aria-modal="true" aria-labelledby="win-title" aria-describedby="rank-title"><div class="winner-banner"><span class="trophy" aria-hidden="true">★</span><h2 id="win-title"></h2></div><h3 id="rank-title">Classement final</h3><ol class="rank-list"></ol><div class="result-actions"><button id="end-replay" class="primary-action">Rejouer</button><button id="end-quit" class="secondary-action">Quitter</button></div></section></div>' : ''}`;
     app.querySelector<HTMLElement>('.msg')!.textContent = G.msg || (human ? 'Touche une case pour avancer, ou glisse un mur sur le plateau.' : '');
@@ -320,12 +327,13 @@ ${G.over ? '<div class="win-overlay"><section class="win-dialog" id="results" ro
             if (point.x < 0 || point.y < 0 || point.x > W || point.y > H) return null;
             return { o: drag.dataset.o as Wall['o'], x: Math.min(W - 1, Math.max(1, Math.round(point.x))), y: Math.min(H - 1, Math.max(1, Math.round(point.y))) };
         };
-        drag.onpointerdown = event => { drag.setPointerCapture(event.pointerId); event.preventDefault(); };
+        drag.onpointerdown = event => { if (!human) return; drag.setPointerCapture(event.pointerId); event.preventDefault(); };
         drag.onpointermove = event => {
-            if (!drag.hasPointerCapture(event.pointerId)) return;
+            if (!human || !drag.hasPointerCapture(event.pointerId)) return;
             wall = at(event); ghost.innerHTML = wall ? bar(wall, legal(wall) ? player.color : '#888', 'opacity=".6"') : '';
         };
         drag.onpointerup = event => {
+            if (!human) return;
             wall = at(event); ghost.innerHTML = ''; if (!wall) return;
             if (legal(wall)) place(wall);
             else { G.msg = 'Mur impossible ici (il croise un mur ou ferme un chemin).'; draw(); }
