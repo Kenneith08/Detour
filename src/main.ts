@@ -390,7 +390,7 @@ function salon(): void {
     const card = (i: number): string => i ? `<div class="slot wait"><i></i><span>Place libre</span></div>` : `<div class="slot you"><i></i><span></span><em>Hôte</em></div>`;
     const seats = [...Array(N).keys()];
     const players = team
-        ? `<div class="teams">${[...Array(cfg.teams).keys()].map(t => `<section style="--tc:${cfg.p[t].color}"><b>Équipe ${t + 1}</b>${seats.filter i => i % cfg.teams === t).map(card).join('')}</section>`).join('')}</div>`
+        ? `<div class="teams">${[...Array(cfg.teams).keys()].map(t => `<section style="--tc:${cfg.p[t].color}"><b>Équipe ${t + 1}</b>${seats.filter(i => i % cfg.teams === t).map(card).join('')}</section>`).join('')}</div>`
         : `<div class="slots">${seats.map(card).join('')}</div>`;
     screen(head('Salon') + `<div class="salon"><div class="info"><div class="code"><small>Code du salon</small><strong>${cfg.code}</strong></div><button id="gear" aria-label="Paramètres" aria-expanded="${cfg.menu}">⚙</button>
 <dl>${[['Type', team ? 'Équipes' : 'Solo'], ['Joueurs', '1 / ' + N], ['Murs', cfg.walls], ['Terrain', cfg[sk] + '×' + cfg[sk]]].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl></div>
