@@ -248,7 +248,7 @@ ${can.map(id => { const [x, y] = id.split(',').map(Number); return `<circle opac
 ${G.walls.map((wall, i) => bar(wall, wall.color ?? player.color, 'class="wall' + (G.fresh && i === G.walls.length - 1 ? ' new' : '') + '"')).join('')}
 ${G.pawns.filter(pawn => !pawn.done || G.over).map(pawn => { const [x, y] = pawn.at.split(',').map(Number); return `<g data-p="${G.pawns.indexOf(pawn)}" pointer-events="none"><g class="ball"><circle cx="${x + .5}" cy="${y + .5}" r=".37" fill="${pawn.color}" stroke="${pawn === player ? 'var(--ink)' : '#fff6'}" stroke-width=".09"/><ellipse cx="${x + .38}" cy="${y + .34}" rx=".12" ry=".07" fill="#fff8"/><text x="${x + .5}" y="${y + .66}" font-size=".43" text-anchor="middle" fill="#fff">${pawn.icon || (cfg.mode === 'team' ? (G.pawns.indexOf(pawn) < cfg.teams ? 'A' : 'B') : '')}</text></g></g>`; }).join('')}
 <g id="ghost" pointer-events="none"></g></svg>
-<div class="dock">${human && player.walls ? (['h', 'v'] as const).map(orientation => `<div class="drag" data-o="${orientation}" aria-label="Mur ${orientation === 'h' ? 'horizontal' : 'vertical'}"><i class="${orientation}" style="background:${player.color}"></i></div>`).join('') : ''}</div>
+<div class="dock">${!G.over && player.walls ? (['h', 'v'] as const).map(orientation => `<div class="drag${human ? '' : ' locked'}" data-o="${orientation}" aria-label="Mur ${orientation === 'h' ? 'horizontal' : 'vertical'}"${human ? '' : ' aria-disabled="true"'}><i class="${orientation}" style="background:${player.color}"></i></div>`).join('') : ''}</div>
 <div class="msg"></div>
 ${G.over ? '<div class="win-overlay"><section class="win-dialog" id="results" role="dialog" aria-modal="true" aria-labelledby="win-title" aria-describedby="rank-title"><div class="winner-banner"><span class="trophy" aria-hidden="true">★</span><h2 id="win-title"></h2></div><h3 id="rank-title">Classement final</h3><ol class="rank-list"></ol><div class="result-actions"><button id="end-replay" class="primary-action">Rejouer</button><button id="end-quit" class="secondary-action">Quitter</button></div></section></div>' : ''}`;
     app.querySelector<HTMLElement>('.msg')!.textContent = G.msg || (human ? 'Touche une case pour avancer, ou glisse un mur sur le plateau.' : '');
@@ -320,12 +320,13 @@ ${G.over ? '<div class="win-overlay"><section class="win-dialog" id="results" ro
             if (point.x < 0 || point.y < 0 || point.x > W || point.y > H) return null;
             return { o: drag.dataset.o as Wall['o'], x: Math.min(W - 1, Math.max(1, Math.round(point.x))), y: Math.min(H - 1, Math.max(1, Math.round(point.y))) };
         };
-        drag.onpointerdown = event => { drag.setPointerCapture(event.pointerId); event.preventDefault(); };
+        drag.onpointerdown = event => { if (!human) return; drag.setPointerCapture(event.pointerId); event.preventDefault(); };
         drag.onpointermove = event => {
-            if (!drag.hasPointerCapture(event.pointerId)) return;
+            if (!human || !drag.hasPointerCapture(event.pointerId)) return;
             wall = at(event); ghost.innerHTML = wall ? bar(wall, legal(wall) ? player.color : '#888', 'opacity=".6"') : '';
         };
         drag.onpointerup = event => {
+            if (!human) return;
             wall = at(event); ghost.innerHTML = ''; if (!wall) return;
             if (legal(wall)) place(wall);
             else { G.msg = 'Mur impossible ici (il croise un mur ou ferme un chemin).'; draw(); }
@@ -389,7 +390,7 @@ function salon(): void {
     const card = (i: number): string => i ? `<div class="slot wait"><i></i><span>Place libre</span></div>` : `<div class="slot you"><i></i><span></span><em>Hôte</em></div>`;
     const seats = [...Array(N).keys()];
     const players = team
-        ? `<div class="teams">${[...Array(cfg.teams).keys()].map(t => `<section style="--tc:${cfg.p[t].color}"><b>Équipe ${t + 1}</b>${seats.filter(i => i % cfg.teams === t).map(card).join('')}</section>`).join('')}</div>`
+        ? `<div class="teams">${[...Array(cfg.teams).keys()].map(t => `<section style="--tc:${cfg.p[t].color}"><b>Équipe ${t + 1}</b>${seats.filter i => i % cfg.teams === t).map(card).join('')}</section>`).join('')}</div>`
         : `<div class="slots">${seats.map(card).join('')}</div>`;
     screen(head('Salon') + `<div class="salon"><div class="info"><div class="code"><small>Code du salon</small><strong>${cfg.code}</strong></div><button id="gear" aria-label="Paramètres" aria-expanded="${cfg.menu}">⚙</button>
 <dl>${[['Type', team ? 'Équipes' : 'Solo'], ['Joueurs', '1 / ' + N], ['Murs', cfg.walls], ['Terrain', cfg[sk] + '×' + cfg[sk]]].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl></div>

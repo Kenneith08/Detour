@@ -1453,3 +1453,13 @@ svg {
         animation: none;
     }
 }
+
+.drag.locked {
+    opacity: .42;
+    cursor: not-allowed;
+    filter: grayscale(.25);
+}
+
+.drag.locked i {
+    pointer-events: none;
+}
