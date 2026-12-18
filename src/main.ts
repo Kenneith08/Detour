@@ -33,15 +33,22 @@ function prepareAudio(): void {
     }
 }
 
-function playSound(kind: 'move' | 'wall'): void {
+function playSound(kind: 'move' | 'wall', pawnIndex = 0): void {
     if (!audioContext || audioContext.state !== 'running') return;
     const now = audioContext.currentTime;
     const oscillator = audioContext.createOscillator();
     const volume = audioContext.createGain();
     const isMove = kind === 'move';
+    const moveTones = [
+        [480, 700],
+        [360, 520],
+        [270, 390],
+        [200, 290]
+    ];
+    const [startFrequency, endFrequency] = moveTones[pawnIndex % moveTones.length];
     oscillator.type = isMove ? 'sine' : 'triangle';
-    oscillator.frequency.setValueAtTime(isMove ? 480 : 150, now);
-    oscillator.frequency.exponentialRampToValueAtTime(isMove ? 700 : 82, now + (isMove ? .11 : .14));
+    oscillator.frequency.setValueAtTime(isMove ? startFrequency : 150, now);
+    oscillator.frequency.exponentialRampToValueAtTime(isMove ? endFrequency : 82, now + (isMove ? .11 : .14));
     volume.gain.setValueAtTime(.0001, now);
     volume.gain.exponentialRampToValueAtTime(isMove ? .100 : .45, now + .012);
     volume.gain.exponentialRampToValueAtTime(.0001, now + (isMove ? .13 : .19));
@@ -168,7 +175,7 @@ function place(wall: Wall): void {
 }
 let move = (id: string): void => {
     const player = G.pawns[G.turn]; G.anim = { i: G.turn, from: player.at }; player.at = id;
-    playSound('move');
+    playSound('move', G.turn);
     if (player.goal(id)) {
         player.done = true;
         G.over = cfg.mode === 'team'
@@ -234,7 +241,6 @@ function draw(): void {
     let cells = '';
     for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) cells += `<rect data-c="${x},${y}" x="${x + .06}" y="${y + .06}" width=".88" height=".88" rx=".18" fill="var(--cell)"/>`;
     app.innerHTML = `<div class="turn"><b id="who"></b><div><button id="re">Rejouer</button><button id="lb">Salle</button></div></div>
-${G.over ? '<section class="results" id="results" aria-live="polite"></section>' : ''}
 <div class="score">${G.pawns.map(pawn => `<div class="pc${pawn === player ? ' act' : ''}" style="--pc:${pawn.color}"><div class="av"><b></b></div><div class="info"><span></span></div><em aria-label="${pawn.walls} murs restants"><s></s>${pawn.walls}</em></div>`).join('')}</div><div id="count" aria-live="assertive"></div>
 <svg viewBox="-.3 -.3 ${W + .6} ${H + .6}">${cells}
 ${G.center ? `<g pointer-events="none"><rect x="${cx + .06}" y="${cy + .06}" width=".88" height=".88" rx=".16" fill="#f5b800" opacity=".5"/><text x="${cx + .5}" y="${cy + .77}" font-size=".76" text-anchor="middle" fill="#17201d">★</text></g>` : `<rect x="0" y="${G.turn ? H - 1 : 0}" width="${W}" height="1" fill="${player.color}" opacity=".16" pointer-events="none"/>`}
@@ -243,7 +249,8 @@ ${G.walls.map((wall, i) => bar(wall, wall.color ?? player.color, 'class="wall' +
 ${G.pawns.filter(pawn => !pawn.done || G.over).map(pawn => { const [x, y] = pawn.at.split(',').map(Number); return `<g data-p="${G.pawns.indexOf(pawn)}" pointer-events="none"><g class="ball"><circle cx="${x + .5}" cy="${y + .5}" r=".37" fill="${pawn.color}" stroke="${pawn === player ? 'var(--ink)' : '#fff6'}" stroke-width=".09"/><ellipse cx="${x + .38}" cy="${y + .34}" rx=".12" ry=".07" fill="#fff8"/><text x="${x + .5}" y="${y + .66}" font-size=".43" text-anchor="middle" fill="#fff">${pawn.icon || (cfg.mode === 'team' ? (G.pawns.indexOf(pawn) < cfg.teams ? 'A' : 'B') : '')}</text></g></g>`; }).join('')}
 <g id="ghost" pointer-events="none"></g></svg>
 <div class="dock">${human && player.walls ? (['h', 'v'] as const).map(orientation => `<div class="drag" data-o="${orientation}" aria-label="Mur ${orientation === 'h' ? 'horizontal' : 'vertical'}"><i class="${orientation}" style="background:${player.color}"></i></div>`).join('') : ''}</div>
-<div class="msg"></div>`;
+<div class="msg"></div>
+${G.over ? '<div class="win-overlay"><section class="win-dialog" id="results" role="dialog" aria-modal="true" aria-labelledby="win-title" aria-describedby="rank-title"><div class="winner-banner"><span class="trophy" aria-hidden="true">★</span><h2 id="win-title"></h2></div><h3 id="rank-title">Classement final</h3><ol class="rank-list"></ol><div class="result-actions"><button id="end-replay" class="primary-action">Rejouer</button><button id="end-quit" class="secondary-action">Quitter</button></div></section></div>' : ''}`;
     app.querySelector<HTMLElement>('.msg')!.textContent = G.msg || (human ? 'Touche une case pour avancer, ou glisse un mur sur le plateau.' : '');
     app.querySelectorAll<HTMLElement>('.pc').forEach((element, i) => {
         const name = G.pawns[i].name.trim() || '?', words = name.split(/\s+/);
@@ -255,10 +262,8 @@ ${G.pawns.filter(pawn => !pawn.done || G.over).map(pawn => { const [x, y] = pawn
         const others = G.pawns.filter(pawn => pawn !== winner)
             .map(pawn => ({ pawn, distance: dist(pawn) ?? 0 }))
             .sort((a, b) => a.distance - b.distance);
-        const heading = document.createElement('h2');
-        heading.textContent = 'Classement final';
-        q<HTMLElement>('#results').append(heading);
-        const list = document.createElement('ol');
+        q<HTMLElement>('#win-title').textContent = G.over;
+        const list = q<HTMLOListElement>('.rank-list');
         const ranked = [{ pawn: winner, distance: 0 }, ...others];
         ranked.forEach(({ pawn, distance }, index) => {
             const row = document.createElement('li');
@@ -279,7 +284,9 @@ ${G.pawns.filter(pawn => !pawn.done || G.over).map(pawn => { const [x, y] = pawn
             row.append(badge, details);
             list.append(row);
         });
-        q<HTMLElement>('#results').append(list);
+        document.getElementById('end-replay')!.onclick = start;
+        document.getElementById('end-quit')!.onclick = home;
+        document.getElementById('end-replay')!.focus();
     }
     // Une rangée de joueurs de chaque côté du plateau
     const top = app.querySelector<HTMLElement>('.score')!, bottom = top.cloneNode(false) as HTMLElement;
