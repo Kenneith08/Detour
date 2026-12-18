@@ -21,7 +21,35 @@ const cfg: Config = {
     p: ['#e5484d', '#3b82f6', '#30a46c', '#f5b800', '#a855f7', '#ec4899', '#14b8a6', '#f97316'].map((color, i) => ({ name: 'Joueur ' + (i + 1), color, icon: '', bot: false }))
 };
 let G: GameState = null!;
+let audioContext: AudioContext | undefined;
 const count = (): number => cfg.mode === 'classic' ? cfg.players : cfg.teams * 2;
+
+function prepareAudio(): void {
+    try {
+        audioContext ??= new AudioContext();
+        if (audioContext.state === 'suspended') void audioContext.resume().catch(() => undefined);
+    } catch {
+        audioContext = undefined;
+    }
+}
+
+function playSound(kind: 'move' | 'wall'): void {
+    if (!audioContext || audioContext.state !== 'running') return;
+    const now = audioContext.currentTime;
+    const oscillator = audioContext.createOscillator();
+    const volume = audioContext.createGain();
+    const isMove = kind === 'move';
+    oscillator.type = isMove ? 'sine' : 'triangle';
+    oscillator.frequency.setValueAtTime(isMove ? 480 : 150, now);
+    oscillator.frequency.exponentialRampToValueAtTime(isMove ? 700 : 82, now + (isMove ? .11 : .14));
+    volume.gain.setValueAtTime(.0001, now);
+    volume.gain.exponentialRampToValueAtTime(isMove ? .100 : .45, now + .012);
+    volume.gain.exponentialRampToValueAtTime(.0001, now + (isMove ? .13 : .19));
+    oscillator.connect(volume);
+    volume.connect(audioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + .2);
+}
 
 const opt = (k: keyof Config, label: string, vals: [string | number, string][]): string => `<label class="set">${label}<select data-k="${k}">${vals.map(([v, t]) => `<option value="${v}"${cfg[k] == v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
 let lobby = (): void => {
@@ -57,6 +85,7 @@ ${opt('walls', 'Murs par joueur', [3, 5, 8, 10, 12, 15, 20].map(v => [v, String(
     document.getElementById('go')!.onclick = start;
 };
 function start(): void {
+    prepareAudio();
     wallLegalCache.clear();
     const N = count(), team = cfg.mode === 'team', T = cfg.teams, center = N > 2;
     const W = center ? cfg.big : cfg.size, H = W;
@@ -133,11 +162,13 @@ function legal(wall: Wall): boolean {
 }
 function place(wall: Wall): void {
     const player = G.pawns[G.turn];
+    playSound('wall');
     keys(wall).forEach(edgeKey => G.blocked.add(edgeKey));
     G.walls.push({ ...wall, color: player.color }); G.fresh = true; player.walls--; wallLegalCache.clear(); next();
 }
 let move = (id: string): void => {
     const player = G.pawns[G.turn]; G.anim = { i: G.turn, from: player.at }; player.at = id;
+    playSound('move');
     if (player.goal(id)) {
         player.done = true;
         G.over = cfg.mode === 'team'
@@ -203,6 +234,7 @@ function draw(): void {
     let cells = '';
     for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) cells += `<rect data-c="${x},${y}" x="${x + .06}" y="${y + .06}" width=".88" height=".88" rx=".18" fill="var(--cell)"/>`;
     app.innerHTML = `<div class="turn"><b id="who"></b><div><button id="re">Rejouer</button><button id="lb">Salle</button></div></div>
+${G.over ? '<section class="results" id="results" aria-live="polite"></section>' : ''}
 <div class="score">${G.pawns.map(pawn => `<div class="pc${pawn === player ? ' act' : ''}" style="--pc:${pawn.color}"><div class="av"><b></b></div><div class="info"><span></span></div><em aria-label="${pawn.walls} murs restants"><s></s>${pawn.walls}</em></div>`).join('')}</div><div id="count" aria-live="assertive"></div>
 <svg viewBox="-.3 -.3 ${W + .6} ${H + .6}">${cells}
 ${G.center ? `<g pointer-events="none"><rect x="${cx + .06}" y="${cy + .06}" width=".88" height=".88" rx=".16" fill="#f5b800" opacity=".5"/><text x="${cx + .5}" y="${cy + .77}" font-size=".76" text-anchor="middle" fill="#17201d">★</text></g>` : `<rect x="0" y="${G.turn ? H - 1 : 0}" width="${W}" height="1" fill="${player.color}" opacity=".16" pointer-events="none"/>`}
@@ -218,6 +250,37 @@ ${G.pawns.filter(pawn => !pawn.done || G.over).map(pawn => { const [x, y] = pawn
         element.querySelector('span')!.textContent = name;
         element.querySelector('.av b')!.textContent = (words.length > 1 ? [...words[0]][0] + [...words[words.length - 1]][0] : [...name].slice(0, 2).join('')).toUpperCase();
     });
+    if (G.over) {
+        const winner = G.pawns[G.turn];
+        const others = G.pawns.filter(pawn => pawn !== winner)
+            .map(pawn => ({ pawn, distance: dist(pawn) ?? 0 }))
+            .sort((a, b) => a.distance - b.distance);
+        const heading = document.createElement('h2');
+        heading.textContent = 'Classement final';
+        q<HTMLElement>('#results').append(heading);
+        const list = document.createElement('ol');
+        const ranked = [{ pawn: winner, distance: 0 }, ...others];
+        ranked.forEach(({ pawn, distance }, index) => {
+            const row = document.createElement('li');
+            row.className = index === 0 ? 'rank-winner' : '';
+            row.style.setProperty('--rank-color', pawn.color);
+            const badge = document.createElement('b');
+            badge.className = 'rank-number';
+            badge.textContent = index === 0 ? '★' : String(index + 1);
+            const details = document.createElement('span');
+            details.className = 'rank-details';
+            const name = document.createElement('strong');
+            name.textContent = pawn.name;
+            const status = document.createElement('small');
+            status.textContent = index === 0
+                ? (cfg.mode === 'team' ? `Vainqueur · équipe ${pawn.team + 1}` : 'Vainqueur')
+                : `${distance} case${distance > 1 ? 's' : ''} de l’objectif${index === ranked.length - 1 ? ' · le plus loin' : ''}`;
+            details.append(name, status);
+            row.append(badge, details);
+            list.append(row);
+        });
+        q<HTMLElement>('#results').append(list);
+    }
     // Une rangée de joueurs de chaque côté du plateau
     const top = app.querySelector<HTMLElement>('.score')!, bottom = top.cloneNode(false) as HTMLElement;
     [...top.children].filter((_, i) => i % 2 === 0).forEach(element => bottom.append(element));

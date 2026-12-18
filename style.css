@@ -1196,3 +1196,131 @@ main:has(.salon) {
     border: 0;
     border-radius: 14px
 }
+
+/* Finitions douces : retours tactiles courts et transitions discrètes. */
+button,
+select,
+input,
+.slot,
+.pc,
+svg {
+    transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, color .18s ease, transform .18s ease;
+}
+
+button:hover {
+    filter: brightness(.98);
+}
+
+button:active {
+    transform: translateY(1px) scale(.99);
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--blue) 30%, transparent);
+    outline-offset: 2px;
+}
+
+.list,
+.salon .info,
+.slots,
+.teams section,
+details {
+    box-shadow: 0 8px 24px -20px #10234a66;
+}
+
+svg {
+    box-shadow: 0 12px 30px -20px #10234a55;
+}
+
+.turn,
+.score,
+.dock,
+.msg,
+.results {
+    animation: settle-in .2s ease-out both;
+}
+
+@keyframes settle-in {
+    from { opacity: .7; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.results {
+    margin: 12px 0;
+    padding: clamp(14px, 3vw, 20px);
+    border: 1px solid #d8e3fa;
+    border-radius: 20px;
+    background: linear-gradient(145deg, #f4f7ff, #fff 70%);
+    box-shadow: 0 12px 30px -22px #1d5fe066;
+}
+
+.results h2 {
+    margin: 0 0 12px;
+    color: var(--blue);
+    font-size: 1.15rem;
+}
+
+.results ol {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.results li {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--rank-color);
+    border-radius: 13px;
+    background: #fff;
+}
+
+.results li.rank-winner {
+    border-color: color-mix(in srgb, var(--rank-color) 45%, var(--line));
+    background: color-mix(in srgb, var(--rank-color) 9%, #fff);
+}
+
+.rank-number {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    flex: none;
+    place-items: center;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--rank-color) 14%, #fff);
+    color: var(--rank-color);
+}
+
+.rank-details {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+}
+
+.rank-details strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rank-details small {
+    color: var(--mut);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}
