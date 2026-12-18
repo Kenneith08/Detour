@@ -242,9 +242,9 @@ function draw(): void {
     for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) cells += `<rect data-c="${x},${y}" x="${x + .06}" y="${y + .06}" width=".88" height=".88" rx=".18" fill="var(--cell)"/>`;
     const goalBands = G.pawns.length === 2
         ? `<defs>
-<linearGradient id="goal-player" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${G.pawns[0].color}" stop-opacity=".42"/><stop offset="1" stop-color="${G.pawns[0].color}" stop-opacity=".06"/></linearGradient>
-<linearGradient id="goal-opponent" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${G.pawns[1].color}" stop-opacity=".06"/><stop offset="1" stop-color="${G.pawns[1].color}" stop-opacity=".42"/></linearGradient>
-</defs><g pointer-events="none"><rect x="0" y="0" width="${W}" height="2" fill="url(#goal-player)"/><rect x="0" y="${H - 2}" width="${W}" height="2" fill="url(#goal-opponent)"/><rect x="0" y="0" width="${W}" height=".09" fill="${G.pawns[0].color}" opacity=".9"/><rect x="0" y="${H - .09}" width="${W}" height=".09" fill="${G.pawns[1].color}" opacity=".9"/></g>`
+<linearGradient id="goal-top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${G.pawns[1].color}" stop-opacity=".42"/><stop offset="1" stop-color="${G.pawns[1].color}" stop-opacity=".06"/></linearGradient>
+<linearGradient id="goal-bottom" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${G.pawns[0].color}" stop-opacity=".06"/><stop offset="1" stop-color="${G.pawns[0].color}" stop-opacity=".42"/></linearGradient>
+</defs><g pointer-events="none"><rect x="0" y="0" width="${W}" height="1" fill="url(#goal-top)"/><rect x="0" y="${H - 1}" width="${W}" height="1" fill="url(#goal-bottom)"/></g>`
         : '';
     app.innerHTML = `<div class="turn"><b id="who"></b><div><button id="re">Rejouer</button><button id="lb">Salle</button></div></div>
 <div class="score">${G.pawns.map(pawn => `<div class="pc${pawn === player ? ' act' : ''}" style="--pc:${pawn.color}"><div class="av"><b></b></div><div class="info"><span></span></div><em aria-label="${pawn.walls} murs restants"><s></s>${pawn.walls}</em></div>`).join('')}</div><div id="count" aria-live="assertive"></div>
