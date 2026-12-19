@@ -71,9 +71,9 @@ SELECT extensions.is(
      WHERE r.host_id = auth.uid() AND r.board_size = 11 AND rp.user_id = auth.uid()),
     0, 'classic host is assigned seat zero'
 );
-SELECT extensions.is_null(
+SELECT extensions.ok(
     (SELECT team FROM public.room_players rp JOIN public.rooms r ON r.id = rp.room_id
-     WHERE r.host_id = auth.uid() AND r.board_size = 11 AND rp.user_id = auth.uid()),
+     WHERE r.host_id = auth.uid() AND r.board_size = 11 AND rp.user_id = auth.uid()) IS NULL,
     'classic host has no team'
 );
 
@@ -102,9 +102,9 @@ SELECT extensions.is(
      WHERE r.host_id = '10000000-0000-4000-8000-000000000001' AND r.board_size = 11 AND rp.user_id = auth.uid()),
     1, 'second classic player receives seat one'
 );
-SELECT extensions.is_null(
+SELECT extensions.ok(
     (SELECT team FROM public.room_players rp JOIN public.rooms r ON r.id = rp.room_id
-     WHERE r.host_id = '10000000-0000-4000-8000-000000000001' AND r.board_size = 11 AND rp.user_id = auth.uid()),
+     WHERE r.host_id = '10000000-0000-4000-8000-000000000001' AND r.board_size = 11 AND rp.user_id = auth.uid()) IS NULL,
     'classic player has no team'
 );
 SELECT extensions.is(
