@@ -176,15 +176,15 @@ SELECT extensions.ok(
     'host departure atomically deletes the waiting room and its seats'
 );
 SET LOCAL ROLE authenticated;
-SET LOCAL request.jwt.claim.sub = '10000000-0000-4000-8000-000000000002';
-SET LOCAL request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}';
+SET LOCAL request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
+SET LOCAL request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated"}';
 DO $$
 BEGIN
     PERFORM public.leave_room((SELECT id FROM public.rooms WHERE host_id = '10000000-0000-4000-8000-000000000001' AND board_size = 17));
 END;
 $$;
-SET LOCAL request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
-SET LOCAL request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated"}';
+SET LOCAL request.jwt.claim.sub = '10000000-0000-4000-8000-000000000002';
+SET LOCAL request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}';
 DO $$
 BEGIN
     PERFORM public.join_room_by_code((SELECT code FROM public.rooms WHERE host_id = '10000000-0000-4000-8000-000000000001' AND board_size = 17));
