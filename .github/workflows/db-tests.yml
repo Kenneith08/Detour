@@ -1,0 +1,67 @@
+name: Database and build checks
+
+on:
+  pull_request:
+    branches:
+      - develop
+      - main
+  push:
+    branches:
+      - 'feature/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database-tests:
+    name: Supabase migrations and pgTAP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.7.0
+
+      - name: Start local Supabase
+        run: supabase start
+        env:
+          SUPABASE_TELEMETRY_DISABLED: '1'
+
+      - name: Apply migrations to the local database
+        run: supabase db reset --local
+        env:
+          SUPABASE_TELEMETRY_DISABLED: '1'
+
+      - name: Run pgTAP database tests
+        run: supabase test db
+        env:
+          SUPABASE_TELEMETRY_DISABLED: '1'
+
+      - name: Stop local Supabase containers
+        if: always()
+        run: supabase stop --no-backup || true
+
+  frontend-build:
+    name: Frontend build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies and build
+        run: npm ci && npm run build
