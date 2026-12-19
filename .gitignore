@@ -2,3 +2,7 @@ node_modules/
 dist/
 *.tsbuildinfo
 Sounds/
+
+# Local environment secrets
+.env.local
+.env.*.local
