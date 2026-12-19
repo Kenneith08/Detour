@@ -146,8 +146,8 @@ BEGIN
     IF v_room.host_id = auth.uid() THEN
         DELETE FROM public.rooms WHERE id = $1;
     ELSE
-        DELETE FROM public.room_players
-        WHERE room_id = $1 AND user_id = auth.uid();
+        DELETE FROM public.room_players AS rp
+        WHERE rp.room_id = $1 AND rp.user_id = auth.uid();
     END IF;
 END;
 $$;
