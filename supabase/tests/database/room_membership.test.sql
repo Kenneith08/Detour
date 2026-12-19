@@ -199,15 +199,15 @@ SELECT extensions.is(
 -- Client membership writes stay unavailable; only the secure RPCs may mutate rows.
 SELECT extensions.throws_ok(
     $$INSERT INTO public.room_players (room_id, user_id, seat) VALUES ('10000000-0000-4000-8000-000000000001', auth.uid(), 7)$$,
-    '42501', 'direct room_players insert is denied'
+    '42501', NULL, 'direct room_players insert is denied'
 );
 SELECT extensions.throws_ok(
     $$UPDATE public.room_players SET seat = seat WHERE user_id = auth.uid()$$,
-    '42501', 'direct room_players update is denied'
+    '42501', NULL, 'direct room_players update is denied'
 );
 SELECT extensions.throws_ok(
     $$DELETE FROM public.room_players WHERE user_id = auth.uid()$$,
-    '42501', 'direct room_players delete is denied'
+    '42501', NULL, 'direct room_players delete is denied'
 );
 
 SELECT * FROM extensions.finish();
